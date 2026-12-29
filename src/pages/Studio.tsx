@@ -79,7 +79,17 @@ const Studio = () => {
     }
   }, [iterationType, user]);
 
+  useEffect(() => {
+    return () => {
+      if (cooldownRef.current) {
+        clearInterval(cooldownRef.current);
+        cooldownRef.current = null;
+      }
+    };
+  }, []);
+
   const startCooldown = useCallback(() => {
+    if (cooldownRef.current) clearInterval(cooldownRef.current);
     setCooldown(Math.round(RATE_LIMIT_MS / 1000));
     cooldownRef.current = setInterval(() => {
       setCooldown((prev) => {

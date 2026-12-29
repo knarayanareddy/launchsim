@@ -82,15 +82,36 @@ describe("corsHeaders", () => {
       headers: origin ? { origin } : {},
     });
 
+  const withDenoEnv = (vars: Record<string, string>, fn: () => void) => {
+    const previous = (globalThis as { Deno?: unknown }).Deno;
+    (globalThis as { Deno?: { env: { get(name: string): string | undefined } } }).Deno = {
+      env: { get: (name) => vars[name] },
+    };
+    try {
+      fn();
+    } finally {
+      if (previous === undefined) delete (globalThis as { Deno?: unknown }).Deno;
+      else (globalThis as { Deno?: unknown }).Deno = previous;
+    }
+  };
+
   it("echoes an allowed production origin", () => {
     const headers = corsHeaders(req("https://launchsim.app"));
     expect(headers["Access-Control-Allow-Origin"]).toBe("https://launchsim.app");
     expect(headers["Vary"]).toBe("Origin");
   });
 
-  it("allows localhost for development", () => {
+  it("rejects localhost origins by default", () => {
     const headers = corsHeaders(req("http://localhost:8080"));
-    expect(headers["Access-Control-Allow-Origin"]).toBe("http://localhost:8080");
+    expect(headers["Access-Control-Allow-Origin"]).not.toBe("http://localhost:8080");
+    expect(headers["Access-Control-Allow-Origin"]).toBe("https://launchsim.lovable.app");
+  });
+
+  it("allows localhost only when ALLOW_LOCALHOST_ORIGINS is opted in", () => {
+    withDenoEnv({ ALLOW_LOCALHOST_ORIGINS: "true" }, () => {
+      const headers = corsHeaders(req("http://localhost:8080"));
+      expect(headers["Access-Control-Allow-Origin"]).toBe("http://localhost:8080");
+    });
   });
 
   it("does not reflect arbitrary origins (the previous behaviour)", () => {

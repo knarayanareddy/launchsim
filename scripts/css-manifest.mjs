@@ -42,21 +42,13 @@ function sourceText() {
 }
 
 async function compile() {
-  const plugins = [];
-  let engine;
-  try {
-    // Tailwind v4 ships its own PostCSS plugin and reads config from CSS.
-    const mod = await import("@tailwindcss/postcss");
-    plugins.push((mod.default ?? mod)());
-    engine = "v4";
-  } catch {
-    const mod = await import("tailwindcss");
-    plugins.push((mod.default ?? mod)({ config: path.join(ROOT, "tailwind.config.ts") }));
-    engine = "v3";
-  }
-  const css = fs.readFileSync(CSS_ENTRY, "utf8");
-  const result = await postcss(plugins).process(css, { from: CSS_ENTRY });
-  return { css: result.css, engine };
+  // Tailwind v4 ships its own PostCSS plugin and reads config from CSS.
+  const mod = await import("@tailwindcss/postcss");
+  const result = await postcss([(mod.default ?? mod)()]).process(
+    fs.readFileSync(CSS_ENTRY, "utf8"),
+    { from: CSS_ENTRY },
+  );
+  return { css: result.css, engine: "v4" };
 }
 
 /**

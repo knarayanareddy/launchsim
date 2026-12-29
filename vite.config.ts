@@ -1,13 +1,19 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  const devHost = env.DEV_HOST || process.env.DEV_HOST || "127.0.0.1";
+
+  return {
   server: {
-    host: true, // bind 0.0.0.0 so proxied preview hosts can reach the server
+    // Bind loopback by default. Set DEV_HOST=0.0.0.0 only when a proxied
+    // preview host must reach the dev server.
+    host: devHost,
     port: 8080,
     strictPort: true,
     hmr: {
@@ -25,7 +31,7 @@ export default defineConfig(({ mode }) => ({
     ],
   },
   preview: {
-    host: true,
+    host: devHost,
     port: 8080,
     allowedHosts: [".e2b.app", ".lovable.app", "localhost"],
   },
@@ -75,4 +81,5 @@ export default defineConfig(({ mode }) => ({
     // The pdf/charts chunks are legitimately large; keep the warning meaningful.
     chunkSizeWarningLimit: 700,
   },
-}));
+  };
+});

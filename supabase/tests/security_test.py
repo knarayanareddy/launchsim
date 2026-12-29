@@ -131,6 +131,19 @@ def main() -> int:
         anon_shared = db.scalar(f"SELECT count(*) FROM public.get_shared_simulation('{token}');", **ANON_S)
         check("a shared report is readable by anon through the token RPC", anon_shared == "1", f"rows: {anon_shared}")
 
+        shared_cols = db.scalar(
+            "SELECT COALESCE(string_agg(parameter_name, ',' ORDER BY ordinal_position), '') "
+            "FROM information_schema.parameters "
+            "WHERE specific_schema = 'public' AND specific_name LIKE 'get_shared_simulation%' "
+            "AND parameter_mode = 'OUT';"
+        )
+        exposed_private = sorted({"user_id", "share_token", "group_id"} & set(shared_cols.split(",")))
+        check(
+            "shared report RPC does not expose user_id/share_token/group_id",
+            bool(shared_cols) and not exposed_private,
+            f"columns={shared_cols!r} leaked={exposed_private}",
+        )
+
         # Tokens must not collide across simulations.
         gen = db.scalar(
             f"SELECT count(DISTINCT left(replace(gen_random_uuid()::text,'-',''),16)) "

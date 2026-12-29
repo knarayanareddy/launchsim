@@ -487,25 +487,18 @@ export type Database = {
         Args: { _token: string }
         Returns: {
           agent_posts: Json | null
-          audience_mix: string[]
           created_at: string
           crowd_size: number
-          depth: string
-          group_id: string | null
           id: string
           key_quote: string | null
           key_quote_agent: string | null
           overall_score: number
-          platform: string
           product_description: string
           sentiment_breakdown: Json | null
-          share_token: string | null
           shared_at: string | null
           sharpened_pitch: string | null
-          simulation_question: string | null
           top_objections: Json | null
           top_strengths: Json | null
-          user_id: string | null
         }[]
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }

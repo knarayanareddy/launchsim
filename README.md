@@ -67,7 +67,7 @@ A fully-featured persona builder where users can craft custom simulated users be
 Run the same pitch through different audience mixes or compare iterations of your pitch side-by-side.
 
 ### 📚 Wiki & Reports
-Persistent, shareable simulation reports with public share tokens for posting on Twitter or sending to investors.
+Persistent, shareable simulation reports with public share tokens for posting on Twitter or sending to investors. The built-in Wiki page currently shows clearly labelled sample/demo reports; real reports open through their share tokens.
 
 ### 🎁 Referral System
 Every user gets a unique referral code. Referrers earn +3 simulation credits per signup; referred users get +1 bonus credit.
@@ -163,7 +163,7 @@ launchsim/
 │   │   ├── errorReporting.ts     # Client errors → public.error_logs
 │   │   ├── pdfExport.ts          # Report → PDF
 │   │   └── apiErrors.ts
-│   ├── pages/                    # Route-level components (all lazy-loaded)
+│   ├── pages/                    # Route-level components (lazy-loaded except landing page)
 │   │   ├── Index.tsx             # Landing page
 │   │   ├── Pricing.tsx           # Public pricing
 │   │   ├── Studio.tsx            # Pitch input
@@ -207,14 +207,14 @@ LaunchSim is built on **Lovable Cloud**, so the backend (Postgres, Auth, Edge Fu
 
 ```bash
 npm ci                  # install exactly what the lockfile pins
-npm run dev             # http://localhost:8080
+npm run dev             # http://127.0.0.1:8080 (set DEV_HOST=0.0.0.0 to expose)
 
 npm run typecheck       # tsc --noEmit (app + node configs)
 npm run lint            # eslint
 npm run test            # vitest (single run)
 npm run test:watch      # vitest watch mode
 npm run build           # production bundle
-npm run check           # typecheck + lint + test — run this before pushing
+npm run check           # typecheck + lint + audit:prod + test + build — run this before pushing
 ```
 
 ### Environment
@@ -254,11 +254,13 @@ repo. Locally, put them in `supabase/.env.local` (gitignored).
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Frontend `.env` | Anon/publishable key (public) |
 | `VITE_SUPABASE_PROJECT_ID` | Frontend `.env` | Project ref |
 | `VITE_APP_URL` | Frontend `.env` | Public origin for canonicals + referral links. Falls back to `window.location.origin`. |
+| `DEV_HOST` | Shell / `.env` | Dev and preview server bind host. Defaults to `127.0.0.1`; set `0.0.0.0` only for proxied preview hosts. |
 | `LOVABLE_API_KEY` | Edge secret | Auth for Lovable AI Gateway |
 | `RESEND_API_KEY` | Edge secret | Outbound email |
 | `EMAIL_FROM` | Edge secret | Verified Resend sender. Defaults to the Resend sandbox address. |
 | `APP_URL` | Edge secret | Origin embedded in email links |
-| `ALLOWED_ORIGINS` | Edge secret | Extra CORS origins (comma separated). `localhost` is always allowed. |
+| `ALLOWED_ORIGINS` | Edge secret | Extra CORS origins (comma separated). Loopback origins (`localhost`/`127.0.0.1`) are rejected unless `ALLOW_LOCALHOST_ORIGINS=true`. |
+| `ALLOW_LOCALHOST_ORIGINS` | Edge secret | Set `true` only for local development to allow loopback CORS origins. Defaults to false. |
 
 There is **no `NOTION_API_KEY`**: the Notion integration uses a token supplied by
 the user at export time (see below).
@@ -330,7 +332,9 @@ reports, which is what `src/lib/errorReporting.ts` does).
 - **Credits are enforced server-side.** A credit is spent atomically *before* the
   AI call and refunded on any failure. The Studio pre-check is a convenience.
 - **CORS is an allowlist.** `supabase/functions/_shared/cors.ts` reflects only
-  configured origins plus localhost. There is no `Access-Control-Allow-Origin: *`.
+  configured origins. Localhost origins are allowed only when the operator sets
+  `ALLOW_LOCALHOST_ORIGINS=true` for local development. There is no
+  `Access-Control-Allow-Origin: *`.
 - **Share links are opt-in.** A report is private until the owner clicks Share.
 - **Errors are redacted.** 500 responses never return internal messages; details
   go to function logs only.
@@ -376,7 +380,7 @@ HTML-escaped before interpolation.
 ## Testing
 
 ```bash
-npm run test               # 31 tests across 3 suites
+npm run test               # Vitest unit and render suite
 npm run test:coverage      # with v8 coverage
 ```
 
@@ -398,7 +402,7 @@ Docker or the Supabase CLI:
 pip install pgserver          # ships a PostgreSQL binary as a wheel
 cd supabase/tests
 python3 verify_migrations.py  # applies every migration + asserts schema invariants
-python3 security_test.py      # 37 RLS/grant assertions as anon + authenticated
+python3 security_test.py      # executable RLS/grant assertions as anon + authenticated
 ```
 
 `verify_migrations.py` catches statements that don't apply; `security_test.py`

@@ -57,6 +57,10 @@ merging a migration. One trap worth remembering: `REVOKE ALL ... FROM PUBLIC`
 leaves Supabase's default grants to `anon`/`authenticated` intact, so privileged
 functions must also be revoked from those roles explicitly.
 
+Edge functions reflect only configured CORS origins. Loopback origins
+(`localhost`/`127.0.0.1`, any port) are rejected unless the operator sets
+`ALLOW_LOCALHOST_ORIGINS=true` for local development.
+
 ### Dependency hygiene
 
 `npm audit --omit=dev --audit-level=moderate` runs in CI. Only **production**
@@ -78,7 +82,7 @@ expects v4+ breaks ESLint at config load.
   requests back to back. Put a gateway limit in front before scaling.
 - **CSP is not configured.** Consider adding a `Content-Security-Policy` header
   at the hosting layer.
-- **No formal red-team/pen-test has been performed.** Coverage is the 40
+- **No formal red-team/pen-test has been performed.** Coverage is the
   executable RLS/grant assertions in `supabase/tests/security_test.py` plus the
   CI dependency audit. Auth/session logic, rate limiting and the payment flow
   have not been reviewed by an adversarial third party.

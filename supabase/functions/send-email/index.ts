@@ -16,6 +16,18 @@ interface EmailRequest {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Constant-time string comparison for service-key checks. */
+function constantTimeEquals(a: string, b: string): boolean {
+  const length = Math.max(a.length, b.length);
+  let mismatch = a.length ^ b.length;
+  for (let i = 0; i < length; i++) {
+    mismatch |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return mismatch === 0;
+}
+
+const esc = (value: unknown): string => escapeHtml(String(value ?? ""));
+
 /**
  * Which profile.email_prefs key gates each template. `welcome` and
  * `upgrade-confirmation` are transactional and always sent.
@@ -65,9 +77,14 @@ function buildWelcome(data: Record<string, any>) {
 function buildSimulationComplete(data: Record<string, any>) {
   const { score = 0, simulation_id = "", objections = [], top_strength = "" } = data;
   const label = score >= 80 ? "Strong" : score >= 60 ? "Fair" : "Needs Work";
-  const objList = (objections as string[]).slice(0, 3).map((o: string) => `<li style="margin-bottom:6px;">${o}</li>`).join("");
+  const scoreText = esc(score);
+  const labelText = esc(label);
+  const simulationId = encodeURIComponent(String(simulation_id));
+  const objectionItems = Array.isArray(objections) ? objections.slice(0, 3) : [];
+  const objList = objectionItems.map((o: unknown) => `<li style="margin-bottom:6px;">${esc(o)}</li>`).join("");
+  const strengthText = esc(top_strength);
   return {
-    subject: `📊 Your LaunchSim report is ready — Score: ${score}/100`,
+    subject: `📊 Your LaunchSim report is ready — Score: ${scoreText}/100`,
     html: `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#0A0F1E;font-family:Arial,Helvetica,sans-serif;color:#E2E8F0;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#0A0F1E;"><tr><td align="center" style="padding:40px 20px;">
@@ -78,13 +95,13 @@ function buildSimulationComplete(data: Record<string, any>) {
 <tr><td style="padding:16px 32px;">
   <h2 style="font-size:20px;margin:0 0 20px;color:#fff;">Your simulation results are in</h2>
   <div style="text-align:center;padding:24px;background:rgba(79,142,247,0.08);border-radius:12px;margin-bottom:24px;">
-    <p style="font-size:48px;font-weight:800;margin:0;color:#4F8EF7;">${score}<span style="font-size:20px;color:#64748B;"> / 100</span></p>
-    <p style="margin:8px 0 0;font-size:14px;color:#E2E8F0;">${label} Launch Readiness</p>
+    <p style="font-size:48px;font-weight:800;margin:0;color:#4F8EF7;">${scoreText}<span style="font-size:20px;color:#64748B;"> / 100</span></p>
+    <p style="margin:8px 0 0;font-size:14px;color:#E2E8F0;">${labelText} Launch Readiness</p>
   </div>
   ${objList ? `<h3 style="font-size:14px;color:#F5A623;margin:0 0 8px;">Top Objections</h3><ul style="padding-left:20px;margin:0 0 20px;color:#E2E8F0;font-size:13px;line-height:1.8;">${objList}</ul>` : ""}
-  ${top_strength ? `<h3 style="font-size:14px;color:#2ED573;margin:0 0 8px;">Top Strength</h3><p style="font-size:13px;color:#E2E8F0;margin:0 0 24px;">✅ ${top_strength}</p>` : ""}
+  ${top_strength ? `<h3 style="font-size:14px;color:#2ED573;margin:0 0 8px;">Top Strength</h3><p style="font-size:13px;color:#E2E8F0;margin:0 0 24px;">✅ ${strengthText}</p>` : ""}
   <table cellpadding="0" cellspacing="0" style="margin:0 0 12px;"><tr><td style="background:#4F8EF7;border-radius:8px;">
-    <a href="${APP_URL}/results/${simulation_id}" style="display:inline-block;padding:14px 28px;color:#fff;text-decoration:none;font-weight:700;font-size:15px;">View Full Report →</a>
+    <a href="${APP_URL}/results/${simulationId}" style="display:inline-block;padding:14px 28px;color:#fff;text-decoration:none;font-weight:700;font-size:15px;">View Full Report →</a>
   </td></tr></table>
   <p style="margin:0 0 24px;"><a href="${APP_URL}/studio" style="color:#4F8EF7;font-size:13px;">Run Another Simulation →</a></p>
 </td></tr>
@@ -94,12 +111,15 @@ function buildSimulationComplete(data: Record<string, any>) {
 </table>
 </td></tr></table>
 </body></html>`,
-    text: `Your simulation results are in!\n\nScore: ${score}/100 — ${label} Launch Readiness\n\nView your full report: ${APP_URL}/results/${simulation_id}\n\n— LaunchSim team`,
+    text: `Your simulation results are in!\n\nScore: ${scoreText}/100 — ${labelText} Launch Readiness\n\nView your full report: ${APP_URL}/results/${simulationId}\n\n— LaunchSim team`,
   };
 }
 
 function buildLowCredits(data: Record<string, any>) {
   const { credits_remaining = 1, simulations_run = 0, plan = "free" } = data;
+  const creditsText = esc(credits_remaining);
+  const runsText = esc(simulations_run);
+  const planText = esc(plan);
   return {
     subject: "⚠️ You have 1 simulation credit left",
     html: `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -111,10 +131,10 @@ function buildLowCredits(data: Record<string, any>) {
 </td></tr>
 <tr><td style="padding:16px 32px;">
   <h2 style="font-size:20px;margin:0 0 16px;color:#F5A623;">⚠️ You're almost out of simulations</h2>
-  <p style="font-size:15px;line-height:1.6;color:#E2E8F0;margin:0 0 20px;">You have <strong>${credits_remaining}</strong> credit remaining on your <strong>${plan}</strong> plan.</p>
+  <p style="font-size:15px;line-height:1.6;color:#E2E8F0;margin:0 0 20px;">You have <strong>${creditsText}</strong> credit remaining on your <strong>${planText}</strong> plan.</p>
   <div style="background:rgba(255,255,255,0.04);border-radius:8px;padding:16px;margin-bottom:24px;">
     <p style="margin:0 0 4px;font-size:13px;color:#64748B;">Usage this period</p>
-    <p style="margin:0;font-size:15px;color:#E2E8F0;font-weight:600;">${simulations_run} simulations run · ${credits_remaining} credit left</p>
+    <p style="margin:0;font-size:15px;color:#E2E8F0;font-weight:600;">${runsText} simulations run · ${creditsText} credit left</p>
   </div>
   <table cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td style="background:#4F8EF7;border-radius:8px;">
     <a href="${APP_URL}/pricing" style="display:inline-block;padding:14px 28px;color:#fff;text-decoration:none;font-weight:700;font-size:15px;">Upgrade to Pro — 30 simulations/mo</a>
@@ -126,18 +146,21 @@ function buildLowCredits(data: Record<string, any>) {
 </table>
 </td></tr></table>
 </body></html>`,
-    text: `You have ${credits_remaining} simulation credit left on your ${plan} plan.\n\n${simulations_run} simulations run this period.\n\nUpgrade to Pro for 30 simulations/month: ${APP_URL}/pricing\n\n— LaunchSim team`,
+    text: `You have ${creditsText} simulation credit left on your ${planText} plan.\n\n${runsText} simulations run this period.\n\nUpgrade to Pro for 30 simulations/month: ${APP_URL}/pricing\n\n— LaunchSim team`,
   };
 }
 
 function buildUpgradeConfirmation(data: Record<string, any>) {
   const { plan = "pro", credits = 30 } = data;
+  const planName = String(plan);
+  const planLabel = esc(planName.charAt(0).toUpperCase() + planName.slice(1));
+  const creditsText = esc(credits);
   const features = plan === "unlimited"
     ? ["Unlimited simulations", "1,000-agent swarms", "PDF + Notion export", "Custom personas", "Priority processing"]
     : ["30 simulations/month", "Up to 500 agents", "PDF export", "Comparison mode"];
   const featureList = features.map(f => `<li style="margin-bottom:6px;">✅ ${f}</li>`).join("");
   return {
-    subject: `🎉 You're now on LaunchSim ${plan.charAt(0).toUpperCase() + plan.slice(1)}!`,
+    subject: `🎉 You're now on LaunchSim ${planLabel}!`,
     html: `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#0A0F1E;font-family:Arial,Helvetica,sans-serif;color:#E2E8F0;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#0A0F1E;"><tr><td align="center" style="padding:40px 20px;">
@@ -146,8 +169,8 @@ function buildUpgradeConfirmation(data: Record<string, any>) {
   <h1 style="margin:0 0 4px;font-size:28px;font-weight:800;color:#4F8EF7;">Launch<span style="color:#E2E8F0;">Sim</span></h1>
 </td></tr>
 <tr><td style="padding:16px 32px;">
-  <h2 style="font-size:22px;margin:0 0 16px;color:#2ED573;">🎉 Welcome to ${plan.charAt(0).toUpperCase() + plan.slice(1)}!</h2>
-  <p style="font-size:15px;line-height:1.6;color:#E2E8F0;margin:0 0 12px;">Your plan has been upgraded. You now have <strong>${credits} credits</strong>.</p>
+  <h2 style="font-size:22px;margin:0 0 16px;color:#2ED573;">🎉 Welcome to ${planLabel}!</h2>
+  <p style="font-size:15px;line-height:1.6;color:#E2E8F0;margin:0 0 12px;">Your plan has been upgraded. You now have <strong>${creditsText} credits</strong>.</p>
   <h3 style="font-size:14px;color:#E2E8F0;margin:16px 0 8px;">Features now unlocked:</h3>
   <ul style="padding-left:20px;margin:0 0 24px;color:#E2E8F0;font-size:13px;line-height:2;">${featureList}</ul>
   <table cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td style="background:#4F8EF7;border-radius:8px;">
@@ -160,7 +183,7 @@ function buildUpgradeConfirmation(data: Record<string, any>) {
 </table>
 </td></tr></table>
 </body></html>`,
-    text: `You're now on LaunchSim ${plan.charAt(0).toUpperCase() + plan.slice(1)}!\n\nYou have ${credits} credits.\n\nFeatures unlocked:\n${features.map(f => `• ${f}`).join("\n")}\n\nStart simulating: ${APP_URL}/studio\n\n— LaunchSim team`,
+    text: `You're now on LaunchSim ${planLabel}!\n\nYou have ${creditsText} credits.\n\nFeatures unlocked:\n${features.map(f => `• ${f}`).join("\n")}\n\nStart simulating: ${APP_URL}/studio\n\n— LaunchSim team`,
   };
 }
 
@@ -193,7 +216,7 @@ serve(async (req) => {
 
     if (!token) return json(req, { error: "Unauthorized" }, 401);
 
-    const isInternal = serviceKey.length > 0 && token === serviceKey;
+    const isInternal = serviceKey.length > 0 && constantTimeEquals(token, serviceKey);
     let callerId: string | null = null;
 
     if (!isInternal) {
@@ -211,15 +234,19 @@ serve(async (req) => {
       return json(req, { error: "Invalid JSON body" }, 400);
     }
 
-    const { to, template } = body;
+    const { to } = body;
+    const templateName = typeof body.template === "string" ? body.template : "";
     const data = (body.data && typeof body.data === "object" ? body.data : {}) as Record<string, any>;
 
     if (typeof to !== "string" || !EMAIL_RE.test(to)) {
       return json(req, { error: "A valid `to` address is required" }, 400);
     }
 
-    const builder = templateBuilders[template];
-    if (!builder) return json(req, { error: `Unknown template: ${template}` }, 400);
+    const builder = Object.hasOwn(templateBuilders, templateName)
+      ? templateBuilders[templateName as Template]
+      : undefined;
+    if (typeof builder !== "function") return json(req, { error: "Unknown template" }, 400);
+    const template = templateName as Template;
 
     // Session callers may only trigger their own welcome email, and only to
     // the address on their own account.
