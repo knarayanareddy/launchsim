@@ -13,11 +13,13 @@ pins 22). Vitest 5 and ESLint 10 dropped Node 20 support.
 ## Before you push
 
 ```bash
-npm run check     # typecheck + lint + test
+npm run check     # typecheck + lint + production audit + test + build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same steps — install, typecheck,
-audit, lint, test, build — so a green local `npm run check` means a green PR.
+CI (`.github/workflows/ci.yml`) runs the same gates — install, typecheck,
+production audit, lint, test, build — so a green local `npm run check` means the
+same checks pass. The migration workflow runs separately when files under
+`supabase/` change.
 
 ## Styling (Tailwind v4)
 
@@ -110,9 +112,10 @@ Both run in CI (`.github/workflows/migrations.yml`). Note that
   never persisted.
 - Use `planLevel()` from `src/lib/config.ts` for plan gating — it fails closed
   for unknown tiers.
-- Keep pages behind `React.lazy()`; the router is already code-split.
-- Reduced `any` is preferred; new `any` shows up as a lint warning and CI counts
-  warnings, so please don't add more.
+- Keep new pages behind `React.lazy()`; the router is already code-split (the
+  landing page stays eager).
+- Reduced `any` is preferred; new `any` shows up as a lint warning. Warnings are
+  reported but do not fail CI, so please don't add more.
 
 ### Tests
 

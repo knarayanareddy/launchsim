@@ -64,6 +64,7 @@ const Wiki = () => {
   const [scoreFilter, setScoreFilter] = useState(0);
   const [audienceFilter, setAudienceFilter] = useState("All");
   const [sort, setSort] = useState("Newest");
+  const [sampleNotice, setSampleNotice] = useState(false);
 
   const filtered = useMemo(() => {
     let list = [...MOCK_WIKI_SIMULATIONS];
@@ -101,8 +102,8 @@ const Wiki = () => {
   return (
     <div className="min-h-screen">
       <SEO
-        title="Simulation Wiki — Market Intelligence Archive"
-        description="Browse past LaunchSim simulations to see how the market reacted to real product pitches."
+        title="Simulation Wiki — Sample Reports"
+        description="Browse sample LaunchSim simulation reports. Run your own simulation to create a real, shareable report."
         path="/wiki"
       />
       <Navbar />
@@ -110,8 +111,13 @@ const Wiki = () => {
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">📚 Simulation Wiki</h1>
-          <p className="text-muted-foreground">A living library of what the market thinks</p>
+          <p className="text-muted-foreground">A preview library of sample reports — run your own simulation to create a real shareable report.</p>
         </motion.div>
+
+        {/* Demo-data disclosure: the current cards are fixtures, not live reports. */}
+        <div role="status" className="mb-6 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground">
+          <strong className="font-semibold">Demo content.</strong> These cards are sample reports, not real simulations. Use the Studio to run a simulation and get a shareable report.
+        </div>
 
         {/* Search */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
@@ -183,6 +189,11 @@ const Wiki = () => {
         </motion.div>
 
         {/* Grid */}
+        {sampleNotice && (
+          <div role="status" className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2 text-xs text-foreground">
+            Sample report — run a simulation to create a real shareable report.
+          </div>
+        )}
         {filtered.length > 0 ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map((sim, i) => (
@@ -191,7 +202,7 @@ const Wiki = () => {
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.06 }}
-                onClick={() => navigate(`/wiki/${sim.shareToken}`)}
+                onClick={() => setSampleNotice(true)}
                 className="glass-card rounded-xl p-5 cursor-pointer hover:border-primary/25 transition-all group relative"
               >
                 {/* Score badge */}
@@ -234,8 +245,8 @@ const Wiki = () => {
                   <span className="text-[10px] text-muted-foreground font-mono">
                     {sim.agentCount} agents · {sim.objectionCount} objections
                   </span>
-                  <span className="text-xs text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                    View Report →
+                  <span className="text-xs text-muted-foreground font-medium">
+                    Sample preview
                   </span>
                 </div>
               </motion.div>

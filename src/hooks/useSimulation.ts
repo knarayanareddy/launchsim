@@ -103,6 +103,7 @@ export function useSimulation(params: UseSimulationParams | null) {
     if (!params || calledRef.current) return;
     calledRef.current = true;
 
+    let cancelled = false;
     const run = async () => {
       let timedOut = false;
 
@@ -165,16 +166,19 @@ export function useSimulation(params: UseSimulationParams | null) {
           _share_token: data._share_token,
         };
 
-        setResult(normalized);
+        if (!cancelled) setResult(normalized);
       } catch (err) {
+        if (cancelled) return;
         const code = (err as { code?: string })?.code;
         const message = err instanceof Error ? err.message : "Unknown error";
         const aborted = timedOut;
 
         console.error("Simulation API error:", message);
         handleApiError(err, {
+          // The edge function keeps running after the client stops waiting, so
+          // do not promise an automatic refund.
           fallbackMessage: aborted
-            ? "The simulation timed out. Your credit was refunded — please try again."
+            ? "The simulation timed out. It may still finish — refresh your reports before retrying."
             : "Simulation failed — showing demo results instead.",
         });
 
@@ -190,11 +194,15 @@ export function useSimulation(params: UseSimulationParams | null) {
         setResult(buildMockResult());
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    run();
+    void run();
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [params]);
 
   return { result, loading, error };

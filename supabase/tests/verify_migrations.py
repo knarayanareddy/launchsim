@@ -97,6 +97,18 @@ def main() -> int:
                 "ARRAY",
             ),
             (
+                "get_shared_simulation returns explicit report-only columns",
+                """
+                SELECT COALESCE(string_agg(parameter_name, ',' ORDER BY ordinal_position), '')
+                FROM information_schema.parameters
+                WHERE specific_schema = 'public'
+                  AND specific_name LIKE 'get_shared_simulation%'
+                  AND parameter_mode = 'OUT'
+                  AND parameter_name IN ('user_id', 'share_token', 'group_id')
+                """,
+                "",
+            ),
+            (
                 "simulation_groups.user_id defaults to auth.uid()",
                 """
                 SELECT CASE WHEN column_default ILIKE '%auth.uid()%' THEN 'yes' ELSE 'no' END

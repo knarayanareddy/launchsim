@@ -58,7 +58,9 @@ Deno.serve(async (req) => {
     if (!/^(secret_[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,})$/.test(notionToken)) {
       return json(req, { error: "That does not look like a Notion integration token" }, 400);
     }
-    if (!/^[0-9a-fA-F-]{32,36}$/.test(parentPageId.replace(/-/g, "-"))) {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const hex32Pattern = /^[0-9a-f]{32}$/i;
+    if (!uuidPattern.test(parentPageId) && !hex32Pattern.test(parentPageId)) {
       return json(req, { error: "Invalid Notion page id" }, 400);
     }
 
@@ -70,7 +72,7 @@ Deno.serve(async (req) => {
       .single();
 
     if (profile?.is_suspended) return json(req, { error: "Account suspended" }, 403);
-    if (profile?.plan_tier !== "enterprise") {
+    if (profile?.plan_tier !== "unlimited" && profile?.plan_tier !== "enterprise") {
       return json(req, { error: "Notion export requires the Unlimited plan" }, 403);
     }
 

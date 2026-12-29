@@ -40,7 +40,10 @@ function allowedOrigins(): string[] {
 
 function isAllowedOrigin(origin: string): boolean {
   if (allowedOrigins().includes(origin)) return true;
-  // Local development (vite on :8080, vite preview on :4173, etc.)
+  // Local development origins are opt-in only (set ALLOW_LOCALHOST_ORIGINS=true),
+  // so any local page cannot call production edge functions with a user's token.
+  const allowLocalhost = env("ALLOW_LOCALHOST_ORIGINS").trim().toLowerCase();
+  if (allowLocalhost !== "true" && allowLocalhost !== "1") return false;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
